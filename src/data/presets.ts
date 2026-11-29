@@ -2,18 +2,6 @@ import { AnimationStyle, MovieExpression, SceneConfig, StoryboardBeat } from '..
 
 export const DEFAULT_EXPRESSIONS: MovieExpression[] = [
   {
-    id: 'exp-1',
-    expression: 'was / were going to + verb',
-    koreanMeaning: '~하려고 했었다 (하지만 못 했다)',
-    movie: 'Notting Hill',
-  },
-  {
-    id: 'exp-2',
-    expression: 'feel so suffocated',
-    koreanMeaning: '숨이 턱 막히고 답답하다',
-    movie: 'Minari',
-  },
-  {
     id: 'exp-3',
     expression: 'keep it together',
     koreanMeaning: '침착함을 유지하다, 정신을 차리다',
@@ -30,6 +18,18 @@ export const DEFAULT_EXPRESSIONS: MovieExpression[] = [
     expression: "I can't stop smiling.",
     koreanMeaning: '미소가 멈추지 않아.',
     movie: 'Inside Out 2',
+  },
+  {
+    id: 'exp-1',
+    expression: 'was / were going to + verb',
+    koreanMeaning: '~하려고 했었다 (하지만 못 했다)',
+    movie: 'Notting Hill',
+  },
+  {
+    id: 'exp-2',
+    expression: 'feel so suffocated',
+    koreanMeaning: '숨이 턱 막히고 답답하다',
+    movie: 'Minari',
   },
 ];
 

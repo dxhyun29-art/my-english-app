@@ -1,12 +1,20 @@
 import { useEffect, useState } from 'react';
-import { Download, Loader2 } from 'lucide-react';
-import { DEFAULT_SCENE_CONFIG, DEFAULT_STORYBOARD } from './data/presets';
+import { ArrowLeft, Download, Loader2 } from 'lucide-react';
+import {
+  DEFAULT_EXPRESSIONS,
+  DEFAULT_SCENE_CONFIG,
+  DEFAULT_STORYBOARD,
+} from './data/presets';
 import { AnimationStyle, BeatClipAudio, BeatKey, SceneConfig, StoryboardBeat } from './types';
 import { getWavDurationSec } from './utils/audio';
 import { exportFullFilmVideo } from './utils/videoExport';
+import { VocabularyPage } from './components/VocabularyPage';
 import { Step4Video } from './components/Step4Video';
 
+type PageView = 'vocabulary' | 'video';
+
 export default function App() {
+  const [page, setPage] = useState<PageView>('vocabulary');
   const [scene, setScene] = useState<SceneConfig>(DEFAULT_SCENE_CONFIG);
   const [audioMap, setAudioMap] = useState<Partial<Record<BeatKey, BeatClipAudio>>>({});
   const [isGeneratingAllAudio, setIsGeneratingAllAudio] = useState(false);
@@ -80,13 +88,18 @@ export default function App() {
     }
   };
 
-  // Automatically fetch Gemini TTS voiceover on initial load
+  // Preload Gemini TTS voiceovers in the background while viewing vocabulary page
   useEffect(() => {
     void handleGenerateAllAudio();
   }, []);
 
   const handleStyleChange = (style: AnimationStyle) => {
     setScene((prev) => ({ ...prev, style }));
+  };
+
+  const handleNavigate = (nextPage: PageView) => {
+    setPage(nextPage);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDownloadVideo = async () => {
@@ -121,53 +134,112 @@ export default function App() {
 
   return (
     <div className="min-h-screen flex flex-col bg-[#F6F7F5] text-[#1E292B]">
-      {/* Clean single-page header */}
+      {/* Header with 2-page switch (1. 주요 어휘 -> 2. 영상) */}
       <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-[#E3E6E1]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-4 sm:gap-8">
-          <span className="text-base sm:text-lg font-bold tracking-tight text-[#1E292B] whitespace-nowrap shrink-0">
-            The Night Before The Exam
-          </span>
-
           <button
             type="button"
-            onClick={handleDownloadVideo}
-            disabled={isExporting}
-            className="min-h-[40px] px-4 py-1.5 rounded-lg bg-[#3B5B6D] hover:bg-[#304B5A] disabled:opacity-70 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-colors cursor-pointer"
+            onClick={() => handleNavigate('vocabulary')}
+            className="text-base sm:text-lg font-bold tracking-tight text-[#1E292B] whitespace-nowrap shrink-0 cursor-pointer"
           >
-            {isExporting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Download className="w-4 h-4" />
-            )}
-            <span>
-              {isExporting ? `Exporting (${exportPercent}%)` : 'Download 30s Video'}
-            </span>
+            The Night Before The Exam
           </button>
+
+          <nav aria-label="Pages" className="flex items-center gap-4 sm:gap-6 text-sm font-medium text-[#556367]">
+            <button
+              type="button"
+              onClick={() => handleNavigate('vocabulary')}
+              className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
+                page === 'vocabulary'
+                  ? 'text-[#1E292B] border-[#334E36] font-semibold'
+                  : 'border-transparent hover:text-[#1E292B]'
+              }`}
+            >
+              1. 주요 어휘
+            </button>
+            <button
+              type="button"
+              onClick={() => handleNavigate('video')}
+              className={`py-1 whitespace-nowrap shrink-0 transition-colors cursor-pointer border-b-2 ${
+                page === 'video'
+                  ? 'text-[#1E292B] border-[#3B5B6D] font-semibold'
+                  : 'border-transparent hover:text-[#1E292B]'
+              }`}
+            >
+              2. Video
+            </button>
+          </nav>
+
+          <div className="flex items-center shrink-0">
+            {page === 'vocabulary' ? (
+              <button
+                type="button"
+                onClick={() => handleNavigate('video')}
+                className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#334E36] hover:bg-[#283E2B] text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors cursor-pointer"
+              >
+                영상 보기
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleDownloadVideo}
+                disabled={isExporting}
+                className="min-h-[38px] px-4 py-1.5 rounded-lg bg-[#3B5B6D] hover:bg-[#304B5A] disabled:opacity-70 text-white text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 inline-flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                {isExporting ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                <span>
+                  {isExporting ? `Exporting (${exportPercent}%)` : 'Download 30s Video'}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
-      {/* Single Video Page */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-9 space-y-4">
-        {exportError && (
-          <div
-            role="alert"
-            className="bg-[#FDF2F2] border border-[#E5B8B8] rounded-2xl p-4 text-sm text-[#822B2B]"
-          >
-            {exportError}
+      {/* Main Page Content */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-9 space-y-6">
+        {page === 'vocabulary' ? (
+          <VocabularyPage
+            expressions={DEFAULT_EXPRESSIONS}
+            onGoToVideo={() => handleNavigate('video')}
+          />
+        ) : (
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => handleNavigate('vocabulary')}
+              className="min-h-[40px] px-3.5 py-1.5 rounded-lg bg-white border border-[#DCE1DA] hover:bg-[#EFF2EE] text-sm font-medium text-[#2E3C40] inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-4 h-4" />
+              <span>주요 어휘 다시 보기</span>
+            </button>
+
+            {exportError && (
+              <div
+                role="alert"
+                className="bg-[#FDF2F2] border border-[#E5B8B8] rounded-2xl p-4 text-sm text-[#822B2B]"
+              >
+                {exportError}
+              </div>
+            )}
+
+            <Step4Video
+              beats={DEFAULT_STORYBOARD}
+              scene={scene}
+              audioMap={audioMap}
+              onChangeStyle={handleStyleChange}
+              onGenerateAllAudio={handleGenerateAllAudio}
+              onGenerateSingleBeatAudio={handleGenerateSingleBeatAudio}
+              generatingBeatId={generatingAudioBeatId}
+              isGeneratingAllAudio={isGeneratingAllAudio}
+              audioNotice={audioNotice}
+            />
           </div>
         )}
-
-        <Step4Video
-          beats={DEFAULT_STORYBOARD}
-          scene={scene}
-          audioMap={audioMap}
-          onChangeStyle={handleStyleChange}
-          onGenerateAllAudio={handleGenerateAllAudio}
-          onGenerateSingleBeatAudio={handleGenerateSingleBeatAudio}
-          generatingBeatId={generatingAudioBeatId}
-          isGeneratingAllAudio={isGeneratingAllAudio}
-          audioNotice={audioNotice}
-        />
       </main>
 
       <footer className="border-t border-[#E3E6E1] bg-white/60 py-5 px-4 sm:px-6">

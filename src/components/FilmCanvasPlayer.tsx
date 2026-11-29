@@ -150,7 +150,7 @@ export const FilmCanvasPlayer: React.FC<FilmCanvasPlayerProps> = ({
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(beat.englishLines);
     utterance.lang = 'en-US';
-    utterance.rate = 0.98;
+    utterance.rate = 0.90;
     const voices = window.speechSynthesis.getVoices();
     const enVoice =
       voices.find((v) => v.lang.startsWith('en-US') && /natural|google|samantha|jenny|aria/i.test(v.name)) ||

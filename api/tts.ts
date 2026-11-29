@@ -41,14 +41,19 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       : 'Kore';
 
     const styleByMood: Record<string, string> = {
-      anxious: 'Natural university student voice, slightly surprised and brisk, clear English pronunciation',
-      overwhelmed: 'Natural university student voice, tired yet steady and brisk, clear English pronunciation',
-      focused: 'Natural university student voice, inspired and determined, clear brisk English pacing',
-      relieved: 'Natural university student voice, relieved, happy and smiling, clear English pronunciation',
+      anxious:
+        'Clear English pronunciation for learners at a brisk pace, enunciate every word distinctly without casual reductions (say "going to" clearly, never "gonna"), slightly surprised university student voice',
+      overwhelmed:
+        'Clear English pronunciation for learners, enunciate every word distinctly without casual reductions, tired yet steady university student voice',
+      focused:
+        'Clear English pronunciation for learners, enunciate every word distinctly without casual reductions, inspired and determined university student voice',
+      relieved:
+        'Clear English pronunciation for learners, enunciate every word distinctly without casual reductions, relieved and happy university student voice',
     };
 
     const style =
-      styleByMood[body.mood ?? ''] ?? 'Clear, natural English student voice at a brisk, comfortable pace';
+      styleByMood[body.mood ?? ''] ??
+      'Clear English pronunciation for learners, enunciate every word distinctly without casual reductions (say "going to" clearly, never "gonna")';
 
     const ai = new GoogleGenAI({
       apiKey,
