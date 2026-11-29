@@ -25,20 +25,33 @@ export default function App() {
   const [exportPercent, setExportPercent] = useState(0);
   const [exportError, setExportError] = useState<string | null>(null);
 
-  const generateBeatTts = async (beat: StoryboardBeat): Promise<BeatClipAudio> => {
-    const response = await fetch('/api/tts', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        text: beat.englishLines,
-        voiceName: scene.voiceName,
-        mood: beat.mood,
-      }),
-    });
-    const contentType = response.headers.get('content-type') || '';
-    const data = contentType.includes('application/json')
-      ? await response.json()
-      : { error: `Voice API returned status ${response.status}.` };
+  const generateBeatTts = async (
+    beat: StoryboardBeat,
+    options?: { force?: boolean; retryOn429?: boolean }
+  ): Promise<BeatClipAudio> => {
+    const callOnce = async () => {
+      const response = await fetch('/api/tts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: beat.englishLines,
+          voiceName: scene.voiceName,
+          mood: beat.mood,
+          force: options?.force ?? false,
+        }),
+      });
+      const contentType = response.headers.get('content-type') || '';
+      const data = contentType.includes('application/json')
+        ? await response.json()
+        : { error: `Voice API returned status ${response.status}.` };
+      return { response, data };
+    };
+
+    let { response, data } = await callOnce();
+    if (response.status === 429 && options?.retryOn429 !== false) {
+      await new Promise((r) => setTimeout(r, 2500));
+      ({ response, data } = await callOnce());
+    }
 
     if (!response.ok || !data.audioBase64) {
       throw new Error(data.error || `Failed to generate voiceover for ${beat.label}.`);
@@ -56,7 +69,7 @@ export default function App() {
     setAudioNotice(null);
     setGeneratingAudioBeatId(beat.id);
     try {
-      const clip = await generateBeatTts(beat);
+      const clip = await generateBeatTts(beat, { force: Boolean(audioMap[beat.id]) });
       setAudioMap((prev) => ({ ...prev, [beat.id]: clip }));
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Voice generation unavailable.';
@@ -71,11 +84,17 @@ export default function App() {
   const handleGenerateAllAudio = async () => {
     setAudioNotice(null);
     setIsGeneratingAllAudio(true);
+    const forceRegenerate = DEFAULT_STORYBOARD.every((b) => Boolean(audioMap[b.id]?.audioBase64));
     try {
-      for (const beat of DEFAULT_STORYBOARD) {
+      for (let i = 0; i < DEFAULT_STORYBOARD.length; i++) {
+        const beat = DEFAULT_STORYBOARD[i];
+        if (!forceRegenerate && audioMap[beat.id]?.audioBase64) continue;
         setGeneratingAudioBeatId(beat.id);
-        const clip = await generateBeatTts(beat);
+        const clip = await generateBeatTts(beat, { force: forceRegenerate });
         setAudioMap((prev) => ({ ...prev, [beat.id]: clip }));
+        if (i < DEFAULT_STORYBOARD.length - 1) {
+          await new Promise((r) => setTimeout(r, 400));
+        }
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Voice generation unavailable.';

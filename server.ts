@@ -56,6 +56,7 @@ function handleGeminiError(err: unknown): { status: number; message: string } {
     };
   }
   if (msg.includes('RESOURCE_EXHAUSTED') || msg.includes('429')) {
+    console.error('[Gemini 429 raw]', msg);
     return {
       status: 429,
       message: 'API rate limit reached. Please wait a moment and try again.',
@@ -344,13 +345,17 @@ RULES:
   }
 });
 
+const ttsCache = new Map<string, { audioBase64: string; mimeType: string }>();
+const ttsInFlight = new Map<string, Promise<{ audioBase64: string; mimeType: string }>>();
+
 // Generate natural English TTS voiceover for a beat
 app.post('/api/tts', async (req, res) => {
   try {
-    const { text, voiceName, mood } = req.body as {
+    const { text, voiceName, mood, force } = req.body as {
       text: string;
       voiceName?: 'Kore' | 'Zephyr' | 'Puck' | 'Charon';
       mood?: string;
+      force?: boolean;
     };
 
     if (!text || !text.trim()) {
@@ -375,42 +380,63 @@ app.post('/api/tts', async (req, res) => {
 
     const style =
       styleByMood[mood ?? ''] ??
-      'Clear English pronunciation for learners, enunciate every word distinctly without casual reductions (say "going to" clearly, never "gonna")';
+      'Clear English pronunciation for learners at a brisk pace, enunciate every word distinctly without casual reductions (say "going to" clearly, never "gonna")';
 
-    const interaction = await ai.interactions.create({
-      model: 'gemini-3.8-flash-lite-tts',
-      input: [
-        {
-          type: 'text',
-          text: text.trim(),
-          annotations: [
-            {
-              type: 'speech_metadata',
-              style,
-            },
-          ],
-        },
-      ],
-      response_format: { type: 'audio' },
-      generation_config: {
-        speech_config: [
-          {
-            language: 'en-US',
-            voice: validVoice,
-          },
-        ],
-      },
-    });
+    // Prevent neural TTS assimilation of "going to" -> "gonna" while keeping subtitles unchanged
+    const ttsText = text.trim().replace(/\b(going)\s+(to)\b/gi, '$1, $2');
+    const cacheKey = `${ttsText}::${validVoice}::${style}`;
 
-    const audio = interaction.output_audio;
-    if (!audio?.data) {
-      return res.status(502).json({ error: 'Voiceover generation returned no audio data.' });
+    if (!force && ttsCache.has(cacheKey)) {
+      return res.json(ttsCache.get(cacheKey));
     }
 
-    res.json({
-      audioBase64: audio.data,
-      mimeType: audio.mime_type || 'audio/wav',
-    });
+    let pending = !force ? ttsInFlight.get(cacheKey) : undefined;
+    if (!pending) {
+      pending = (async () => {
+        const interaction = await ai.interactions.create({
+          model: 'gemini-3.8-flash-lite-tts',
+          input: [
+            {
+              type: 'text',
+              text: ttsText,
+              annotations: [
+                {
+                  type: 'speech_metadata',
+                  style,
+                },
+              ],
+            },
+          ],
+          response_format: { type: 'audio' },
+          generation_config: {
+            speech_config: [
+              {
+                language: 'en-US',
+                voice: validVoice,
+              },
+            ],
+          },
+        });
+
+        const audio = interaction.output_audio;
+        if (!audio?.data) {
+          throw new Error('Voiceover generation returned no audio data.');
+        }
+
+        const payload = {
+          audioBase64: audio.data,
+          mimeType: audio.mime_type || 'audio/wav',
+        };
+        ttsCache.set(cacheKey, payload);
+        return payload;
+      })();
+
+      ttsInFlight.set(cacheKey, pending);
+      pending.finally(() => ttsInFlight.delete(cacheKey)).catch(() => {});
+    }
+
+    const result = await pending;
+    res.json(result);
   } catch (err) {
     const { status, message } = handleGeminiError(err);
     res.status(status).json({ error: message });

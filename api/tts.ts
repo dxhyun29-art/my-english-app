@@ -53,7 +53,10 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
 
     const style =
       styleByMood[body.mood ?? ''] ??
-      'Clear English pronunciation for learners, enunciate every word distinctly without casual reductions (say "going to" clearly, never "gonna")';
+      'Clear English pronunciation for learners at a brisk pace, enunciate every word distinctly without casual reductions (say "going to" clearly, never "gonna")';
+
+    // Prevent neural TTS assimilation of "going to" -> "gonna" while keeping subtitles unchanged
+    const ttsText = text.replace(/\b(going)\s+(to)\b/gi, '$1, $2');
 
     const ai = new GoogleGenAI({
       apiKey,
@@ -70,7 +73,7 @@ export default async function handler(req: ServerlessReq, res: ServerlessRes) {
       input: [
         {
           type: 'text',
-          text,
+          text: ttsText,
           annotations: [
             {
               type: 'speech_metadata',
